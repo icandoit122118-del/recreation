@@ -36,6 +36,7 @@
 #include "render/geometry/hair_groom.h"
 #include "runtime/app/engine_context.h"
 #include "runtime/character/chargen_layout.h"
+#include "runtime/character/hair_sss.h"
 
 namespace rx {
 namespace {
@@ -386,13 +387,16 @@ void CharGen::RebuildHairGroom() {
     if (diffuse)
       break;
   }
-  Vec3 tint = (hair_color_ >= 0 && hair_color_ < static_cast<int>(hair_colors_.size()))
-                  ? hair_colors_[hair_color_].second
-                  : Vec3{face_.hair_color()[0], face_.hair_color()[1], face_.hair_color()[2]};
+  const Vec3 swatch =
+      (hair_color_ >= 0 && hair_color_ < static_cast<int>(hair_colors_.size()))
+          ? hair_colors_[hair_color_].second
+          : Vec3{face_.hair_color()[0], face_.hair_color()[1], face_.hair_color()[2]};
   render::GroomParams p;
   p.recenter = false;            // keep authored head-bone-local coords; translate onto the head
   p.units_to_meters = 0.01428f;  // game units -> metres (matches the cell streamer)
-  p.tint = {tint.x, tint.y, tint.z};
+  // Through the scattering model, the same as the actor's groom: a creator that
+  // previews the raw swatch shows the player one head and hands them another.
+  p.tint = hair::GroomTint(swatch);
   p.diffuse = diffuse;
   p.guide_count = 7000;
   p.children_per_guide = 24;
@@ -566,7 +570,7 @@ void CharGen::CycleControl(const Control& cd, int dir) {
       int pos = hair_color_ < 0 ? 0 : hair_color_;
       hair_color_ = ((pos + dir) % n + n) % n;
       if (groom_)
-        ctx_.renderer->SetHairGroomTint(groom_, hair_colors_[hair_color_].second);
+        ctx_.renderer->SetHairGroomTint(groom_, hair::GroomTint(hair_colors_[hair_color_].second));
       break;
     }
     default:

@@ -308,6 +308,19 @@ int main() {
     hair::ApplyToMaterial(brown, nullptr);
     Check("a null material is ignored", true);
   }
+  {
+    // The groom tint every caller asks for is the profile's own strand albedo,
+    // so a character creator's preview cannot drift from the actor it previews.
+    const Vec3 tint = hair::GroomTint(kBrown);
+    Check("the groom tint is the scattered albedo", tint.x == brown.strand_albedo.x &&
+                                                        tint.y == brown.strand_albedo.y &&
+                                                        tint.z == brown.strand_albedo.z);
+    hair::SetCurrentQuality(Quality::kOff);
+    const Vec3 off_tint = hair::GroomTint(kBrown);
+    Check("kOff tints a groom with the authored swatch",
+          off_tint.x == kBrown.x && off_tint.y == kBrown.y && off_tint.z == kBrown.z);
+    hair::SetCurrentQuality(Quality::kHigh);
+  }
 
   std::printf("%s (%d failures)\n", g_failures ? "FAILED" : "passed", g_failures);
   return g_failures ? 1 : 0;

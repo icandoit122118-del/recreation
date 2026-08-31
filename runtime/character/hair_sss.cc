@@ -357,6 +357,10 @@ ScatterProfile BuildProfile(const Vec3& hair_color, f32 strand_radius_mm, Qualit
   return p;
 }
 
+Vec3 GroomTint(const Vec3& hair_color) {
+  return BuildProfile(hair_color).strand_albedo;
+}
+
 void ApplyToMaterial(const ScatterProfile& p, asset::Material* m) {
   if (!m)
     return;

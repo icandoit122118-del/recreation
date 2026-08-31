@@ -188,6 +188,14 @@ inline ScatterProfile BuildProfile(const Vec3& hair_color) {
   return BuildProfile(hair_color, 0.04f, CurrentQuality());
 }
 
+// The tint a strand groom should be drawn with for this swatch, at whatever
+// tier is current - BuildProfile's strand_albedo, for callers that want only
+// that. The character creator needs it twice, when it rebuilds the groom and
+// when it cycles the colour live, and a preview that skips the scattering shows
+// the player a different head than the one they will play. (The actor path
+// derives the whole profile instead, since it also sizes the groom by tier.)
+Vec3 GroomTint(const Vec3& hair_color);
+
 // Writes the profile onto a material: the hair flag, the analytic transmit
 // terms (subsurface + its tint, back/soft/rim fills), the strand roughness and
 // the anisotropy that stretches the highlight along the strand. Leaves
