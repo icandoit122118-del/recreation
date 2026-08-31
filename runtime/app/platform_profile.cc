@@ -1,6 +1,7 @@
 #include "runtime/app/platform_profile.h"
 
 #include <cctype>
+#include <deque>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -25,6 +26,20 @@ std::string Lower(std::string s) {
   return s;
 }
 
+// An Option<const char*> keeps the pointer it is handed rather than copying the
+// string (base/option.h: "bound to the source string, not copied"), which is
+// safe for the environment - getenv's block outlives the process - but not for
+// a value parsed out of a profile file, which dies with the parse loop. Reading
+// the option later would then read freed memory. Keep a copy alive instead: a
+// profile carries a handful of keys and options are read for the life of the
+// process, so a growing store that never frees is the whole of what is needed.
+// A deque, because the pointers handed out have to survive the next push.
+const char* Intern(const std::string& value) {
+  static std::deque<std::string> store;
+  store.push_back(value);
+  return store.back().c_str();
+}
+
 // Sets the registered base::Option named `name`. False when no option carries
 // that name, or when the value does not parse as that option's type.
 bool SetOption(const std::string& name, const std::string& value) {
@@ -34,7 +49,7 @@ bool SetOption(const std::string& name, const std::string& value) {
     // The chain hands out const pointers; the options themselves are mutable
     // globals, so writing through one here is well-defined (same reasoning as
     // base::InitOptionsFromEnv).
-    applied = const_cast<base::OptionBase*>(registered)->SetFromString(value.c_str());
+    applied = const_cast<base::OptionBase*>(registered)->SetFromString(Intern(value));
   });
   return applied;
 }

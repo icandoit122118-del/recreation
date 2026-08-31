@@ -32,6 +32,7 @@
 #include "runtime/actor/gait_rate.h"
 #include "runtime/app/engine_internal.h"
 #include "runtime/character/fp_equipment.h"
+#include "runtime/character/hair_sss.h"
 #include "scene/components.h"
 #if RECREATION_HAS_NET
 #include "net/replication.h"
@@ -726,14 +727,28 @@ void ActorSystem::AttachHairGroom(Actor& actor,
     if (diffuse)
       break;
   }
+  // What this hair colour does to light, and how much of it the current tier
+  // asks the GPU for. The strand pipeline shades from a per-strand colour and
+  // this tint, so the scattering reaches it as the colour a strand should
+  // already be: the swatch plus the light that bounced between its neighbours.
+  // Black hair is barely moved by that and blonde gains its bloom, which is the
+  // difference the two read with in the first place.
+  const hair::Quality quality = hair::CurrentQuality();
+  const hair::ScatterProfile scatter = hair::BuildProfile(tint, 0.04f, quality);
+  const hair::Cost cost = hair::CostOf(quality);
+
   render::GroomParams params;
   params.recenter = false;            // keep authored head-local coords; ride the head bone
   params.units_to_meters = 0.01428f;  // game units -> metres (matches the cell streamer)
-  params.tint = tint;
+  params.tint = scatter.strand_albedo;
   params.diffuse = diffuse;
-  params.guide_count = 1600;
-  params.children_per_guide = 6;
-  params.strand_width = 0.0009f;
+  // Multiple scattering is a statement about light crossing from one strand to
+  // the next, so the tier that turns it on also has to put those strands there.
+  // At stock density the guides are far enough apart that the term outruns the
+  // geometry; kUltra doubles them and thins the ribbons to match.
+  params.guide_count = static_cast<u32>(1600.0f * cost.guide_scale);
+  params.children_per_guide = static_cast<u32>(6.0f * cost.children_scale);
+  params.strand_width = 0.0009f * cost.width_scale;
   params.clump_radius = 0.004f;
   u32 id = renderer_.CreateHairGroom(*conv.mesh, params, Mat4::Identity());
   if (!id)
@@ -741,6 +756,10 @@ void ActorSystem::AttachHairGroom(Actor& actor,
   actor.hair_groom = id;
   actor.hair_bone = head_bone;
   actor.hair_inverse_bind = inverse_bind;
+  RX_INFO("hair groom: {} strands, sss {} ({:.1f}x), rim transmit ({:.2f} {:.2f} {:.2f})",
+          params.guide_count * params.children_per_guide, hair::QualityName(quality),
+          cost.relative_cost, scatter.volume_transmission.x, scatter.volume_transmission.y,
+          scatter.volume_transmission.z);
 }
 
 bool ActorSystem::LoadStarfieldActorPart(const base::String& path,

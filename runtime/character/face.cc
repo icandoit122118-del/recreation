@@ -17,6 +17,7 @@
 #include "core/log.h"
 #include "render/core/renderer.h"
 #include "runtime/app/engine_context.h"
+#include "runtime/character/hair_sss.h"
 
 namespace rx {
 
@@ -471,6 +472,13 @@ bool FaceBuilder::AssembleNpc(bethesda::GlobalFormId npc, FaceState* out) {
       hair_col[k] = clfm->rgba[k] / 255.0f;
   for (int k = 0; k < 3; ++k)
     out->hair_color_[k] = hair_col[k];
+  // What this NPC's hair does to light. Every hair-bearing part below shares it:
+  // brows, beard and the hair card are the same fibre at different lengths, so
+  // they should transmit the same colour. The NIF's own hair material carries a
+  // flat transmit tinted for skin, which is what makes stock hair read as a
+  // painted shell; this replaces it with the swatch's own pigment.
+  const hair::ScatterProfile hair_scatter =
+      hair::BuildProfile({hair_col[0], hair_col[1], hair_col[2]});
   for (FaceState::Part& p : out->parts_) {
     const PartTextures* pt = Textures(p.model);
     if (p.type == bethesda::HeadPartType::kEyes) {
@@ -505,11 +513,40 @@ bool FaceBuilder::AssembleNpc(bethesda::GlobalFormId npc, FaceState* out) {
       }
       for (int k = 0; k < 3; ++k)
         m.base_color_factor[k] = hair_col[k];
-      m.roughness_factor = 0.6f;
       m.alpha_mode = asset::AlphaMode::kMask;
       m.alpha_cutoff = 0.25f;
       m.two_sided = true;
-      m.hair = true;  // kajiya-kay strand response along the card tangent
+      // Sets the hair flag (kajiya-kay along the card tangent), the roughness
+      // and the transmit terms. Brows and a beard are the thinnest hair on a
+      // head and sit right where the sun rakes across a face, so they show the
+      // transmission before anything else does.
+      hair::ApplyToMaterial(hair_scatter, &m);
+      ctx_.assets->AddMaterial(m);
+      ctx_.renderer->UploadMaterial(m);
+      p.material_override = m.id;
+    } else if (p.type == bethesda::HeadPartType::kHair) {
+      // The hair card, for actors drawn without a strand groom (RX_STRAND_HAIR
+      // off, or a shared template that cannot own one). Stock, this part keeps
+      // whatever the NIF authored: untinted by the NPC's HCLF and transmitting
+      // the default skin red. Tint it and give it this hair's own scattering.
+      asset::Material m;
+      m.id = asset::MakeAssetId("facegen/hair/" + npc_tag + "/" + p.label);
+      if (pt && !pt->diffuse.empty())
+        m.base_color = asset::MakeAssetId(pt->diffuse);
+      if (pt && !pt->normal.empty()) {
+        m.normal = asset::MakeAssetId(pt->normal);
+        m.normal_model_space = IsModelSpaceNormal(pt->normal);
+      }
+      // The scattered albedo, not the raw swatch: a card stands in for a whole
+      // lock, so it should already carry the light that bounced between the
+      // strands inside it.
+      m.base_color_factor[0] = hair_scatter.strand_albedo.x;
+      m.base_color_factor[1] = hair_scatter.strand_albedo.y;
+      m.base_color_factor[2] = hair_scatter.strand_albedo.z;
+      m.alpha_mode = asset::AlphaMode::kMask;
+      m.alpha_cutoff = 0.20f;  // hair cards fade at the tips; keep more of them
+      m.two_sided = true;
+      hair::ApplyToMaterial(hair_scatter, &m);
       ctx_.assets->AddMaterial(m);
       ctx_.renderer->UploadMaterial(m);
       p.material_override = m.id;

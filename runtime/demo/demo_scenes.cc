@@ -26,6 +26,7 @@
 #include "core/math.h"
 #include "render/geometry/hair_groom.h"
 #include "runtime/actor/actor_system.h"
+#include "runtime/character/hair_sss.h"
 
 namespace rx {
 
@@ -769,7 +770,7 @@ void DemoScenes::CreateStrandHairDemoScene() {
        false},  // auburn, short
       {"meshes/actors/character/character assets/hair/elf/female/hair05.nif",
        "textures/actors/character/hair/hairlong.dds",
-       {1.10f, 0.95f, 0.62f},
+       {0.90f, 0.78f, 0.50f},
        true},  // blonde, orbiting
   };
   const f32 xs[] = {-0.62f, 0.0f, 0.62f};
@@ -806,12 +807,27 @@ void DemoScenes::CreateStrandHairDemoScene() {
     if (!diffuse)
       diffuse = db.LoadTexture(specs[i].diffuse);
 
+    // The three swatches through the scattering model. They are a deliberate
+    // spread of pigment, so the derived numbers printed below are the demo's
+    // real subject: the brown pair transmit a narrow deep red and gain almost
+    // nothing from their neighbours, the blonde transmits broadly and picks up
+    // the multiple-scattering lift that is why it reads bright at all. Its
+    // swatch is an ordinary 0..1 colour for that reason - the brightness is
+    // meant to come out of the model rather than out of an over-1 tint.
+    const hair::Quality quality = hair::CurrentQuality();
+    const hair::ScatterProfile scatter = hair::BuildProfile(specs[i].tint, 0.04f, quality);
+    const hair::Cost cost = hair::CostOf(quality);
+    RX_INFO("hair demo {}: sss {}, transmit ({:.2f} {:.2f} {:.2f}), albedo ({:.2f} {:.2f} {:.2f})",
+            i, hair::QualityName(quality), scatter.volume_transmission.x,
+            scatter.volume_transmission.y, scatter.volume_transmission.z, scatter.strand_albedo.x,
+            scatter.strand_albedo.y, scatter.strand_albedo.z);
+
     render::GroomParams params;
-    params.guide_count = 8000;
-    params.children_per_guide = 20;
+    params.guide_count = static_cast<u32>(8000.0f * cost.guide_scale);
+    params.children_per_guide = static_cast<u32>(20.0f * cost.children_scale);
     params.clump_radius = 0.0035f;
-    params.strand_width = 0.0007f;
-    params.tint = specs[i].tint;
+    params.strand_width = 0.0007f * cost.width_scale;
+    params.tint = scatter.strand_albedo;
     params.diffuse = diffuse;
     params.seed = i + 1;
     params.units_to_meters = 0.01428f;  // game units -> metres (matches the cell streamer)
