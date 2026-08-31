@@ -49,11 +49,20 @@ int main() {
 
   std::printf("hair subsurface scattering\n");
 
-  // The tier is a global the env can set; pin it so the checks below describe
-  // the model rather than whatever RX_HAIR_SSS happens to say.
+  // Three sources feed the tier: an explicit set, the `hair.sss` option, and the
+  // machine's own tier for when the option is left on auto. Nothing here calls
+  // base::InitOptionsFromEnv, so the option holds its compiled-in `auto` and
+  // RX_HAIR_SSS in the ambient environment cannot reach it - which is what
+  // keeps this hermetic. That leaves the two ends of the chain to check, and
+  // the option's own parsing is covered further down.
+  hair::SetAutoQuality(Quality::kLow);
+  Check("auto follows the hardware tier", hair::CurrentQuality() == Quality::kLow);
+  hair::SetAutoQuality(Quality::kUltra);
+  Check("a different machine gets a different tier", hair::CurrentQuality() == Quality::kUltra);
+  // An explicit set wins over the rest, which is what a settings UI needs. It
+  // also pins the tier for everything below.
   hair::SetCurrentQuality(Quality::kHigh);
-  Check("SetCurrentQuality is what CurrentQuality reports",
-        hair::CurrentQuality() == Quality::kHigh);
+  Check("SetCurrentQuality wins over the hardware tier", hair::CurrentQuality() == Quality::kHigh);
 
   // --- Pigment ---------------------------------------------------------------
   // Absorption from melanin and back again: the fit has to recover the
@@ -263,6 +272,10 @@ int main() {
     Check("an unknown tier name is rejected and changes nothing",
           !hair::ParseQuality("shiny", &kept) && kept == Quality::kMedium);
     Check("a tier number parses too", hair::ParseQuality("4", &kept) && kept == Quality::kUltra);
+    // `auto` is the option's way of saying "no tier named", not a tier itself,
+    // so it has to fall through to the hardware rather than parse as one.
+    Check("auto is not a tier", !hair::ParseQuality("auto", &kept));
+    Check("a null tier name is rejected", !hair::ParseQuality(nullptr, &kept));
   }
   {
     asset::Material m;

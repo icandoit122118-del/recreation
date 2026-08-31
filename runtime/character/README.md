@@ -11,4 +11,4 @@ Hides **what a character looks like**.
 - `hair_sss`: what a hair colour does to light. Turns an authored swatch into
   melanin, absorption, the transmission tint and a multiple-scattering gain, and
   maps those onto the material terms the renderer reads. `RX_HAIR_SSS` picks how
-  much of it the GPU evaluates.
+  much of it the GPU evaluates, defaulting to the machine's own render tier.

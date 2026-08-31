@@ -13,6 +13,7 @@
 #include "core/feature_registry.h"
 #include "core/log.h"
 #include "runtime/actor/player_controller.h"
+#include "runtime/character/hair_sss.h"
 #include "runtime/interaction/item_bridge.h"
 
 #if defined(RECREATION_HAS_UGUI)
@@ -34,6 +35,31 @@ namespace {
 // (RX_WIN_W/H, RX_TIMESCALE, RX_GAME_HOUR, RX_NO_OCCLUSION, RX_FIXED_DT), so the
 // game must not re-register them.
 base::Option<const char*> SunDir{"sun.dir", nullptr, "RX_SUN_DIR"};
+
+// The hair scattering tier a machine gets while hair.sss is left on auto. A
+// tile gpu is already paying for the strands themselves, so it gets the
+// reflection lobe alone; the analytic transmit terms are a few instructions and
+// anything discrete can run them. Only a flagship gets kUltra, which is the one
+// step that multiplies the strand count rather than the shading.
+hair::Quality HairTierFor(render::QualityPreset preset) {
+  switch (preset) {
+    case render::QualityPreset::kAndroid:
+      return hair::Quality::kOff;
+    case render::QualityPreset::kLowEnd:
+      return hair::Quality::kLow;
+    case render::QualityPreset::kSteamDeck:
+      return hair::Quality::kMedium;
+    case render::QualityPreset::kConsole:
+    case render::QualityPreset::kMedium:
+    case render::QualityPreset::kHigh:
+      return hair::Quality::kHigh;
+    case render::QualityPreset::kUltra:
+      return hair::Quality::kUltra;
+    case render::QualityPreset::kAuto:
+      break;  // resolved against the device caps before we are asked
+  }
+  return hair::Quality::kHigh;
+}
 
 #if defined(RECREATION_HAS_UGUI)
 // The recreation-owned HUD/thumbnail shaders live in shaders.rxp (built from
@@ -90,6 +116,18 @@ bool Engine::OnInitialize(app::Services& services) {
     shaderpack::SetVfs(vfs_);
   }
 #endif
+
+  // Hair scattering follows the machine unless hair.sss names a tier. The host
+  // has already resolved the render preset, so ask it what this gpu turned out
+  // to be rather than what the command line requested.
+  if (renderer_) {
+    if (const render::DeviceCaps* caps = renderer_->caps()) {
+      const render::QualityPreset tier = render::ResolvePreset(config_.preset, *caps);
+      hair::SetAutoQuality(HairTierFor(tier));
+      RX_INFO("hair sss: {} (render tier {})", hair::QualityName(hair::CurrentQuality()),
+              render::PresetName(tier));
+    }
+  }
 
   // Quest-driven world effects hold a World&, so build them now the world exists.
   quest_world_ = base::MakeUnique<world::QuestWorld>(*world_);

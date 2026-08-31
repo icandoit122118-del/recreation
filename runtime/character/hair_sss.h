@@ -121,10 +121,16 @@ struct Cost {
 
 Cost CostOf(Quality q);
 
-// The tier the runtime is currently set to, from the `hair.sss` option
-// (RX_HAIR_SSS=off|low|medium|high|ultra, or 0..4). Defaults to kHigh: the
-// full analytic model at stock groom density.
+// The tier the runtime is currently set to. Three sources, in order: an
+// explicit SetCurrentQuality (the settings UI, tests), then the `hair.sss`
+// option (RX_HAIR_SSS=off|low|medium|high|ultra, or 0..4), then the machine's
+// own tier. The option ships as `auto`, meaning that last one - the host
+// resolves what the gpu can afford at startup and calls SetAutoQuality once,
+// so a phone is not asked for a flagship's groom and a flagship is not held to
+// a phone's. Naming a tier explicitly wins over the hardware, which is what
+// makes RX_HAIR_SSS=off a usable A/B on any machine.
 Quality CurrentQuality();
+void SetAutoQuality(Quality q);     // the hardware's tier, used while `auto`
 void SetCurrentQuality(Quality q);  // for the settings UI and tests
 
 // Human-readable tier name ("off", "low", ...) and its inverse. ParseQuality

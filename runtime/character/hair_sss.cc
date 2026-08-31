@@ -9,14 +9,17 @@
 namespace rx::hair {
 namespace {
 
-// RX_HAIR_SSS=off|low|medium|high|ultra (or 0..4). The default is the full
-// analytic model at stock groom density: the transmit terms are a handful of
-// extra instructions in the material shader, so they are worth having on
-// anything that can run the renderer at all. kUltra multiplies the strand count
-// instead, which is where the real cost lives - that one is opt in.
-static base::Option<const char*> HairSss{"hair.sss", "high", "RX_HAIR_SSS",
+// RX_HAIR_SSS=off|low|medium|high|ultra (or 0..4), or `auto` to follow whatever
+// tier the host resolved for this machine. Auto is the default: the transmit
+// terms are a handful of extra instructions and worth having on anything with a
+// discrete gpu, but kUltra multiplies the strand count, which is where the real
+// cost lives, so only a machine that has asked for everything should get it.
+static base::Option<const char*> HairSss{"hair.sss", "auto", "RX_HAIR_SSS",
                                          "hair subsurface scattering tier"};
 
+// The hardware's tier, from SetAutoQuality. kHigh until the host says
+// otherwise, so a headless run or a test sees the full analytic model.
+Quality g_auto = Quality::kHigh;
 Quality g_override = Quality::kHigh;
 bool g_has_override = false;
 
@@ -159,9 +162,13 @@ bool ParseQuality(const char* text, Quality* out) {
 Quality CurrentQuality() {
   if (g_has_override)
     return g_override;
-  Quality q = Quality::kHigh;
-  ParseQuality(HairSss.get(), &q);  // an unparsable value keeps the default
+  Quality q = g_auto;
+  ParseQuality(HairSss.get(), &q);  // `auto` and anything unparsable fall through
   return q;
+}
+
+void SetAutoQuality(Quality q) {
+  g_auto = q;
 }
 
 void SetCurrentQuality(Quality q) {

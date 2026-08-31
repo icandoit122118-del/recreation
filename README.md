@@ -68,8 +68,14 @@ for. Each step adds a light path (`off` is the reflection highlight alone,
 multiple scattering); `ultra` also doubles the guide strands and thins the
 ribbons, because scattering between strands needs strands to scatter between.
 Estimated cost runs from 1x at `off` to 12x at `ultra`, so the tier is a real
-settings knob. The default is `high`, which is the full analytic model at stock
-strand density.
+settings knob rather than a free switch, and `off` restores exactly the shading
+that came before it.
+
+It ships as `auto`, which follows the render quality tier the host resolved for
+the machine: a tile GPU gets the reflection lobe alone, a handheld the analytic
+transmit terms, a flagship the denser groom. Naming a tier — on the command
+line, in the environment, or as `hair.sss` in a platform profile's `[options]`
+— overrides that, which is what makes an A/B possible on any machine.
 
 ## Building
 
