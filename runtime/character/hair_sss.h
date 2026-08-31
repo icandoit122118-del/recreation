@@ -64,11 +64,12 @@ struct ScatterProfile {
   // TT: the colour of light that entered one side of a single strand and left
   // the other, at the profile's own radius. A lone strand is nearly clear.
   Vec3 transmission{0, 0, 0};
-  // The same through the lit edge of a lock - `rim_strands` fibres deep. This
-  // is the term you actually see: blue and green die crossing strand after
-  // strand and red survives, so a backlit head glows red at the ear and the
-  // hair line. Blonde keeps far more of it, and keeps it gold. Hair in bulk is
-  // opaque, so this is the thin edge, not a path through the whole head.
+  // The same through the lit edge of a lock - `rim_strands` fibres deep, paying
+  // both interfaces and the cortex on every one. This is the term you actually
+  // see: blue and green die crossing strand after strand and red survives, so a
+  // backlit head glows red at the ear and the hair line. Blonde keeps far more
+  // of it, and keeps it gold. Hair in bulk is opaque, so this is the thin edge,
+  // not a path through the whole head.
   Vec3 volume_transmission{0, 0, 0};
   // R + TRT: the light that came back out the near side, tinted by the one
   // pass through the pigment that TRT makes.

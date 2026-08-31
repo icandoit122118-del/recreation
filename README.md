@@ -44,6 +44,33 @@ source-fingerprint rules live in `components/world/terrain_edits.h`. For
 automated captures or a terrain-first authoring session, `RX_EDITOR=1` opens the
 editor at startup and `RX_EDITOR_TERRAIN=1` selects the Raise tool.
 
+### Hair
+
+Characters wear a strand groom: the hair NIF's cards are resampled into guide
+strands that trace the original silhouette, simulated, and drawn as ribbons.
+What colours them is a scattering model in `runtime/character/hair_sss.h`. A
+strand is a pigmented dielectric fibre, so an authored hair colour (HCLF/CLFM)
+is inverted into melanin concentrations and per-channel absorption, and from
+those come the colour of light that crosses a fibre, the colour that survives
+the lit edge of a lock, and the multiple scattering between neighbouring
+strands. Hair transmits warm because the two melanins absorb blue hardest,
+which is why a backlit head glows red at the ear and the hair line, and why
+blonde blooms where black stays flat.
+
+The transmit terms ride the material, so hair cards, brows and beards carry
+them straight into the shading. The groom takes the scattered strand colour and
+the tier's strand density; a per-strand transmission lobe in the strand shader
+itself is the next step, and lives in the engine repo rather than here.
+
+`RX_HAIR_SSS=off|low|medium|high|ultra` picks how much of that the GPU is asked
+for. Each step adds a light path (`off` is the reflection highlight alone,
+`low` adds transmission, `medium` the coloured secondary lobe, `high` the
+multiple scattering); `ultra` also doubles the guide strands and thins the
+ribbons, because scattering between strands needs strands to scatter between.
+Estimated cost runs from 1x at `off` to 12x at `ultra`, so the tier is a real
+settings knob. The default is `high`, which is the full analytic model at stock
+strand density.
+
 ## Building
 
 New box? The setup scripts take an unknown machine to a buildable state:

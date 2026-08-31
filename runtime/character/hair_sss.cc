@@ -298,8 +298,11 @@ ScatterProfile BuildProfile(const Vec3& hair_color, f32 strand_radius_mm, Qualit
   p.single_scatter = a_r + a_trt;
 
   // --- The lock: hair in bulk is opaque, so what reads as translucency is the
-  // thin lit edge. Cross rim_strands fibres and the short wavelengths are gone.
-  p.volume_transmission = Transmittance(p.sigma_a, chord * p.rim_strands);
+  // thin lit edge. Crossing rim_strands fibres costs the same two interfaces
+  // and one cortex every time, so the forward path is a_tt to that power: the
+  // short wavelengths are gone by the far side and the red is not.
+  p.volume_transmission =
+      Transmittance(p.sigma_a, chord * p.rim_strands) * std::pow(refracted, p.rim_strands);
 
   p.roughness = 0.30f + 0.5f * p.longitudinal_roughness;
   p.strand_albedo = color;
@@ -330,9 +333,11 @@ ScatterProfile BuildProfile(const Vec3& hair_color, f32 strand_radius_mm, Qualit
   // The transmit terms scale with how much light the lit edge actually passes,
   // so they order themselves: black hair gets a faint deep-red edge, blonde a
   // broad gold one. The ceilings keep this a fill on top of the strand
-  // response rather than a replacement for it.
+  // response rather than a replacement for it - the lock never passes much more
+  // than half of what hits it, so the headline term lands near 0.1 for black
+  // and 0.45 for blonde.
   const f32 through = base::Clamp(Luma(p.volume_transmission), 0.0f, 1.0f);
-  p.subsurface = w * 0.6f * through;
+  p.subsurface = w * 0.85f * through;
   p.back_lighting = w * (0.10f + 0.45f * through);
   p.soft_lighting = w * (0.15f + 0.3f * through);
   // Rim lighting is the backlit edge; a low exponent is a wide halo. Only from

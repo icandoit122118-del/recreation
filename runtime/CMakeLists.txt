@@ -27,6 +27,7 @@ set(RECREATION_RUNTIME_SOURCES
   actor/npc_director.cc
   character/face.cc
   character/chargen.cc
+  character/hair_sss.cc
   character/fp_equipment.cc
   vehicle/carriage.cc
   vehicle/cart_visuals.cc
@@ -172,5 +173,6 @@ if(RECREATION_BUILD_TOOLS)
   recreation_add_test(demo/trailertest recreation::weather rx::core SRCS demo/trailer.cc)
   recreation_add_test(editor/editor_layouttest rx::core)
   recreation_add_test(character/chargen_presettest rx::core)
+  recreation_add_test(character/hair_ssstest rx::core rx::asset SRCS character/hair_sss.cc)
   recreation_add_test(ui/touch_pointertest rx::core)
 endif()
